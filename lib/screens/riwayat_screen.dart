@@ -778,13 +778,41 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
 
   Widget _buildCard(Map<String, dynamic> data) {
     final judul = data['judul']?.toString() ?? 'Perjalanan';
-    final destinasi = data['destinasi']?.toString() ?? '-';
-    final hari = data['hari'];
-    final jumlahHari = _jumlahHari(hari);
+final destinasi = data['destinasi']?.toString() ?? '-';
 
-    final tanggalMulai = _formatTanggal(data['tanggal_mulai']);
-    final tanggalSelesai = _formatTanggal(data['tanggal_selesai']);
+final hari = data['hari'];
+final jumlahHari = _jumlahHari(hari);
 
+// Ambil tanggal dari data utama terlebih dahulu.
+// Jika kosong, ambil dari tanggal hari pertama dan terakhir.
+final daftarHari = hari is List ? hari : [];
+
+final tanggalMulaiDariHari =
+    daftarHari.isNotEmpty && daftarHari.first is Map
+        ? daftarHari.first['tanggal']
+        : null;
+
+final tanggalSelesaiDariHari =
+    daftarHari.isNotEmpty && daftarHari.last is Map
+        ? daftarHari.last['tanggal']
+        : null;
+
+final tanggalMulaiData = data['tanggal_mulai'];
+final tanggalSelesaiData = data['tanggal_selesai'];
+
+final tanggalMulai = _formatTanggal(
+  tanggalMulaiData != null &&
+          tanggalMulaiData.toString().trim().isNotEmpty
+      ? tanggalMulaiData
+      : tanggalMulaiDariHari,
+);
+
+final tanggalSelesai = _formatTanggal(
+  tanggalSelesaiData != null &&
+          tanggalSelesaiData.toString().trim().isNotEmpty
+      ? tanggalSelesaiData
+      : tanggalSelesaiDariHari,
+);
     final status = data['status'];
 
     final total = num.tryParse(
