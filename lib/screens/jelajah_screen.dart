@@ -243,19 +243,69 @@ class _JelajahScreenState extends State<JelajahScreen>
   }
 
   void _bukaDetailAI(Map<String, dynamic> item) {
-    final nama = (item['nama'] ?? item['name'] ?? 'Destinasi').toString();
-    final detail = <String, dynamic>{
-      'lokasi': (item['lokasi'] ?? item['location'] ?? '').toString(),
-      'deskripsi': (item['deskripsi'] ?? item['description'] ?? 'Informasi detail destinasi belum tersedia.').toString(),
-      'tiket': (item['tiket'] ?? item['harga_tiket'] ?? 'Cek tarif resmi pengelola').toString(),
-      'jam': (item['jam'] ?? item['jam_buka'] ?? 'Cek jadwal kunjungan resmi').toString(),
-      'durasi': (item['durasi'] ?? 'Menyesuaikan aktivitas').toString(),
-      'gambar': (item['gambar'] ?? item['image'] ?? '').toString(),
-      'tips': (item['tips'] ?? 'Periksa informasi terbaru dari pengelola sebelum berkunjung.').toString(),
-    };
-    Navigator.push(context, MaterialPageRoute(builder: (_) => DetailDestinasiScreen(namaDestinasi: nama, dataDestinasi: detail)));
-  }
+    final nama = (item['nama'] ?? item['name'] ?? 'Destinasi').toString().trim();
 
+    // Gunakan detail lokal dan foto aset jika hasil AI cocok dengan katalog.
+    // Untuk destinasi di luar katalog, jangan mengarang foto/tiket/jam.
+    final namaNormal = nama.toLowerCase().replaceAll(RegExp(r'\\s+'), ' ').trim();
+    Map<String, dynamic>? detailLokal;
+    for (final entry in DataDestinasi.detail.entries) {
+      final keyNormal =
+          entry.key.toLowerCase().replaceAll(RegExp(r'\\s+'), ' ').trim();
+      if (keyNormal == namaNormal) {
+        detailLokal = entry.value;
+        break;
+      }
+    }
+
+    final detail = <String, dynamic>{
+      ...?detailLokal,
+      'lokasi': (item['lokasi'] ??
+              item['location'] ??
+              detailLokal?['lokasi'] ??
+              'Informasi lokasi belum tersedia')
+          .toString(),
+      'deskripsi': (item['deskripsi'] ??
+              item['description'] ??
+              detailLokal?['deskripsi'] ??
+              'Informasi detail destinasi belum tersedia.')
+          .toString(),
+      'tiket': (item['tiket'] ??
+              item['harga_tiket'] ??
+              detailLokal?['tiket'] ??
+              'Periksa tarif resmi pengelola')
+          .toString(),
+      'jam': (item['jam'] ??
+              item['jam_buka'] ??
+              detailLokal?['jam'] ??
+              'Periksa jadwal resmi pengelola')
+          .toString(),
+      'durasi': (item['durasi'] ??
+              detailLokal?['durasi'] ??
+              'Menyesuaikan aktivitas')
+          .toString(),
+      'gambar': (item['gambar'] ??
+              item['image'] ??
+              item['gambar_url'] ??
+              detailLokal?['gambar'] ??
+              '')
+          .toString(),
+      'tips': (item['tips'] ??
+              detailLokal?['tips'] ??
+              'Periksa informasi terbaru dari pengelola sebelum berkunjung.')
+          .toString(),
+    };
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DetailDestinasiScreen(
+          namaDestinasi: nama,
+          dataDestinasi: detail,
+        ),
+      ),
+    );
+  }
 
   Widget _buildAvatarFallback() {
     return Container(
@@ -383,8 +433,24 @@ class _JelajahScreenState extends State<JelajahScreen>
     String? errorMessage;
 
     List<Map<String, dynamic>> hasilAI = [];
+    List<Map<String, dynamic>> semuaHasilAI = [];
 
     final filters = ['Semua', 'Alam', 'Budaya', 'Pantai'];
+
+    List<Map<String, dynamic>> filterHasilDestinasi(
+      List<Map<String, dynamic>> source,
+      String filter,
+    ) {
+      if (filter == 'Semua') {
+        return List<Map<String, dynamic>>.from(source);
+      }
+
+      return source.where((item) {
+        final kategori =
+            (item['kategori'] ?? item['category'] ?? '').toString().toLowerCase();
+        return kategori.contains(filter.toLowerCase());
+      }).toList();
+    }
 
     Future<void> cariDestinasi(
       StateSetter setModalState,
@@ -397,6 +463,7 @@ class _JelajahScreenState extends State<JelajahScreen>
         isLoading = true;
         errorMessage = null;
         hasilAI = [];
+        semuaHasilAI = [];
       });
 
       try {
@@ -405,13 +472,8 @@ class _JelajahScreenState extends State<JelajahScreen>
         );
 
         setModalState(() {
-          hasilAI = result.where((item) {
-            final kategori =
-                (item['kategori'] ?? '').toString().toLowerCase();
-
-            return selectedFilter == 'Semua' ||
-                kategori.contains(selectedFilter.toLowerCase());
-          }).toList();
+          semuaHasilAI = List<Map<String, dynamic>>.from(result);
+          hasilAI = filterHasilDestinasi(semuaHasilAI, selectedFilter);
 
           isLoading = false;
 
@@ -426,6 +488,7 @@ class _JelajahScreenState extends State<JelajahScreen>
         });
       }
     }
+
 
     showGeneralDialog(
       context: context,
@@ -749,21 +812,14 @@ class _JelajahScreenState extends State<JelajahScreen>
                                               setModalState(() {
                                                 selectedFilter = filter;
 
-                                                if (hasilAI.isNotEmpty) {
-                                                  hasilAI = hasilAI.where(
-                                                    (item) {
-                                                      final kategori =
-                                                          (item['kategori'] ??
-                                                                  '')
-                                                              .toString()
-                                                              .toLowerCase();
-
-                                                      return filter == 'Semua' ||
-                                                          kategori.contains(
-                                                            filter.toLowerCase(),
-                                                          );
-                                                    },
-                                                  ).toList();
+                                                if (semuaHasilAI.isNotEmpty) {
+                                                  hasilAI = filterHasilDestinasi(
+                                                    semuaHasilAI,
+                                                    filter,
+                                                  );
+                                                  errorMessage = hasilAI.isEmpty
+                                                      ? 'Tidak ada destinasi pada kategori ini.'
+                                                      : null;
                                                 }
                                               });
                                             },

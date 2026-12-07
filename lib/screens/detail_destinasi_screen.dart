@@ -175,6 +175,40 @@ class _DetailDestinasiScreenState
     );
   }
 
+  Widget _buildHeroImage(String imagePath) {
+    final path = imagePath.trim();
+    final isNetworkImage =
+        path.startsWith('https://') || path.startsWith('http://');
+
+    Widget placeholder() {
+      return Container(
+        color: softPink,
+        alignment: Alignment.center,
+        child: const Icon(
+          Icons.image_not_supported_outlined,
+          color: primary,
+          size: 45,
+        ),
+      );
+    }
+
+    if (path.isEmpty) return placeholder();
+
+    if (isNetworkImage) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => placeholder(),
+      );
+    }
+
+    return Image.asset(
+      path,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => placeholder(),
+    );
+  }
+
   // FOTO UTAMA
   Widget _buildHero(Map<String, dynamic> data) {
     return SizedBox(
@@ -183,20 +217,7 @@ class _DetailDestinasiScreenState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
-            data['gambar'] ?? '',
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) {
-              return Container(
-                color: softPink,
-                child: const Icon(
-                  Icons.image_not_supported_outlined,
-                  color: primary,
-                  size: 45,
-                ),
-              );
-            },
-          ),
+          _buildHeroImage(data['gambar']?.toString() ?? ''),
 
           // GRADASI FOTO
           Container(
